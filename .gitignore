@@ -12,6 +12,7 @@ dist/
 go/cronix
 go/cronix-*
 go/conformance
+go/conformance-adapter
 *.exe
 *.test
 *.out
