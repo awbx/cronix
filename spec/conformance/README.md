@@ -53,6 +53,11 @@ go run ./go/cmd/conformance \
   --vectors spec \
   --adapter "node ts/packages/sdk/test/conformance-adapter.mjs"
 
+# Against the bundled Go adapter
+go run ./go/cmd/conformance \
+  --vectors spec \
+  --adapter "go run ./go/cmd/conformance-adapter"
+
 # Against your own SDK adapter
 go run ./go/cmd/conformance \
   --vectors spec \
@@ -75,4 +80,7 @@ The runner has no SDK dependency — it shells out to adapters. It needs JSON pa
 ## Conformant adapters
 
 - TypeScript (`@awbx/cronix-sdk`) — [`ts/packages/sdk/test/conformance-adapter.mjs`](../../ts/packages/sdk/test/conformance-adapter.mjs)
-- Go (`pkg/cronsdk`) — *pending, tracked in a follow-up issue (see ROADMAP.md)*
+- Go (`go/internal/manifest` + `go/internal/auth`) — [`go/cmd/conformance-adapter`](../../go/cmd/conformance-adapter/main.go)
+
+Both ship in CI: the `Conformance` job runs one matrix entry per adapter, so a
+vector that lands without both languages agreeing fails the build.

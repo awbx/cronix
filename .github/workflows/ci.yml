@@ -111,12 +111,21 @@ jobs:
             (echo "spec/manifest.schema.json or spec/auth-vectors.json is out of date — run 'pnpm gen:schema' and 'pnpm gen:auth-vectors' from ts/" && exit 1)
 
   conformance:
-    name: Conformance (TS adapter)
-    # Runs the language-neutral conformance runner against the
-    # TypeScript SDK adapter. Issue #6 ships this as the reference;
-    # the Go adapter follows as a tracked follow-up. When the Go
-    # adapter lands, fan this out as a matrix entry per language.
+    name: Conformance (${{ matrix.adapter.language }} adapter)
+    # Runs the language-neutral conformance runner against every SDK
+    # adapter cronix ships — one matrix entry per language. A new SDK
+    # joins by adding an entry here; the whole job fails if any adapter
+    # disagrees with a vector, which is what keeps the wire contract
+    # portable rather than merely documented.
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        adapter:
+          - language: TypeScript
+            command: node ../ts/packages/sdk/test/conformance-adapter.mjs
+          - language: Go
+            command: go run ./cmd/conformance-adapter
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -124,26 +133,33 @@ jobs:
           go-version: "1.24"
           cache: true
           cache-dependency-path: go/go.sum
+      # The TypeScript adapter imports the SDK's built dist/; the Go
+      # adapter calls its library packages directly and needs no setup
+      # beyond the toolchain above.
       - uses: pnpm/action-setup@v4
+        if: matrix.adapter.language == 'TypeScript'
         with:
           package_json_file: ts/package.json
       - uses: actions/setup-node@v4
+        if: matrix.adapter.language == 'TypeScript'
         with:
           node-version: 22
           cache: pnpm
           cache-dependency-path: ts/pnpm-lock.yaml
       - name: Install TS deps
+        if: matrix.adapter.language == 'TypeScript'
         working-directory: ts
         run: pnpm install --frozen-lockfile
       - name: Build SDK (produces dist/ for the adapter to import)
+        if: matrix.adapter.language == 'TypeScript'
         working-directory: ts/packages/sdk
         run: pnpm build
-      - name: Run conformance vectors against the TypeScript adapter
+      - name: Run conformance vectors against the ${{ matrix.adapter.language }} adapter
         working-directory: go
         run: |
           go run ./cmd/conformance \
             --vectors ../spec \
-            --adapter "node ../ts/packages/sdk/test/conformance-adapter.mjs"
+            --adapter "${{ matrix.adapter.command }}"
 
   go:
     name: Go
