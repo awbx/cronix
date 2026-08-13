@@ -173,3 +173,33 @@ jobs:
         with:
           version: "~> v2.15"
           args: build --snapshot --clean
+
+  conformance:
+    name: Conformance
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        adapter: [ts, go]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: ts/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ts/pnpm-lock.yaml
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: true
+          cache-dependency-path: go/go.sum
+      - run: pnpm install --frozen-lockfile
+      - name: Run conformance suite (${{ matrix.adapter }})
+        run: |
+          if [[ "${{ matrix.adapter }}" == "ts" ]]; then
+            pnpm --filter @awbx/cronix-sdk exec vitest run test/conformance-adapter.mjs
+          else
+            cd go && go run ./cmd/conformance --adapter "go run ./cmd/conformance-adapter"
+          fi
